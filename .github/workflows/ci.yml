@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    services:
+      # A throwaway Postgres matching server/.env.test (user m5, database teamboard_test).
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: m5
+          POSTGRES_DB: teamboard_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U m5"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+
+      - name: Install
+        run: |
+          npm ci --prefix server
+          npm ci --prefix client
+
+      - name: Type-check and build the client
+        run: npm run build --prefix client
+
+      - name: Type-check the server
+        run: npm run typecheck --prefix server
+
+      - name: Test the server
+        run: npm test --prefix server
+
+      - name: Audit dependencies
+        run: |
+          npm audit --prefix server --audit-level=high
+          npm audit --prefix client --audit-level=high

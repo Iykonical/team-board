@@ -10,7 +10,9 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(32, "must be at least 32 characters"),
-  CLIENT_ORIGIN: z.string().min(1),
+  // Where the React app is served from. On Render it's the service's own URL,
+  // which Render provides as RENDER_EXTERNAL_URL.
+  CLIENT_ORIGIN: z.string().min(1).default(process.env.RENDER_EXTERNAL_URL ?? ""),
 });
 
 const parsed = envSchema.safeParse(process.env);

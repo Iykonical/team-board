@@ -1,0 +1,12 @@
+{
+  "name": "team-board",
+  "private": true,
+  "description": "Real-time collaborative task board. Builds the React client and runs the API that serves it.",
+  "engines": {
+    "node": ">=22.12 <25"
+  },
+  "scripts": {
+    "build": "npm ci --prefix server --include=dev && npm ci --prefix client --include=dev && npm run build --prefix client",
+    "start": "npm run start:prod --prefix server"
+  }
+}

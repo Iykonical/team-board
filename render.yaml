@@ -1,0 +1,21 @@
+# Render Blueprint: one web service that builds the React app and runs the API,
+# which serves the app, the REST API and WebSockets from a single origin.
+# Spec: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    runtime: node
+    name: team-board
+    plan: free
+    region: frankfurt
+    buildCommand: npm run build
+    # Applies any pending database migrations, then starts the server.
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      # Paste your Neon connection string when Render asks for it.
+      - key: DATABASE_URL
+        sync: false
+      # Render generates a random 256-bit secret for signing session tokens.
+      - key: JWT_SECRET
+        generateValue: true
+      # CLIENT_ORIGIN defaults to RENDER_EXTERNAL_URL (set by Render), so it isn't needed here.

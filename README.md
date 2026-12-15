@@ -2,14 +2,18 @@
 
 A real-time collaborative task board: teams share boards of lists and cards, and every change shows up instantly for everyone on the board.
 
-**Status:** Milestone 3 of 4 complete (real-time collaboration works; deployment is next).
+**Status:** All 4 milestones complete in code. Deployment steps are in [DEPLOY.md](DEPLOY.md).
+
+**Live demo:** _add your Render URL here after deploying_
+
+![CI](https://github.com/Iykonical/team-board/actions/workflows/ci.yml/badge.svg)
 
 | Milestone | Scope | Status |
 |---|---|---|
 | 1. Backend core | Signup/login, boards, members and roles, tests | Done |
 | 2. The board | Lists and cards, drag and drop, React frontend | Done |
 | 3. Real-time | Socket.io rooms per board, live updates, presence | Done |
-| 4. Ship it | Deploy, CI, rate limiting, screenshots and demo | Next |
+| 4. Ship it | Deploy, CI, rate limiting, screenshots and demo | Done (deploy: see DEPLOY.md) |
 
 ## Features
 
@@ -20,6 +24,7 @@ A real-time collaborative task board: teams share boards of lists and cards, and
 - Optimistic UI: every change shows instantly and is corrected from the server if a request fails
 - Live collaboration: changes by teammates appear without reloading; see who else is viewing the board
 - Removed members and viewers of a deleted board are sent back to their board list with a notice
+- Login and signup rate limiting per IP
 
 ## Tech stack
 
@@ -28,6 +33,7 @@ A real-time collaborative task board: teams share boards of lists and cards, and
 - **Database:** PostgreSQL with Prisma ORM 7
 - **Auth:** bcrypt password hashing, JWT in an httpOnly cookie
 - **Tests:** Vitest + Supertest against a real test database
+- **CI/deploy:** GitHub Actions, Render (one service), Neon Postgres
 
 ## Running locally
 
@@ -63,6 +69,15 @@ Checks:
 ```bash
 cd server && npm test && npm run typecheck
 cd client && npm run build    # type-checks, then builds
+```
+
+The tests that check production serving of the React app run only after `client` has been built (CI always builds it first).
+
+Production mode locally, the same way Render runs it (from the repo root):
+
+```bash
+npm run build
+NODE_ENV=production CLIENT_ORIGIN=http://localhost:4000 npm start   # http://localhost:4000
 ```
 
 ## API
@@ -134,6 +149,10 @@ Sockets connect to the same server and authenticate with the same session cookie
 **Same error for wrong password and unknown email,** and an unknown email still runs a bcrypt comparison, so neither the message nor the response time reveals who has an account.
 
 **Tests hit a real Postgres database** (`teamboard_test`), wiped before each test, rather than mocks, so they check the actual queries, constraints and locking.
+
+**One deployed service.** In production, Express serves the built React app as well as the API and sockets, so everything is on one origin. The cookie stays `SameSite=Lax`, no cross-site cookie or CSRF tokens are needed, and the socket origin check stays simple. Hashed asset files are cached for a year; `index.html` is never cached, so a deploy shows up on the next load.
+
+**Rate limiting where it matters.** Failed logins are limited to 10 per IP per 15 minutes (successful ones don't count), and signups to 5 per IP per hour. Limits are in memory, which fits a single instance. Behind Render's proxy, Express is told to trust one proxy hop so it sees each user's real IP, not the proxy's.
 
 ## Project structure
 
