@@ -5,6 +5,8 @@ import { useBoard, useBoardActions, useLists, useMemberActions } from "../board-
 import { BoardView } from "../components/BoardView.tsx";
 import { CardModal } from "../components/CardModal.tsx";
 import { MembersPanel } from "../components/MembersPanel.tsx";
+import { useMe } from "../auth.tsx";
+import { useBoardRealtime } from "../realtime.tsx";
 
 export function BoardPage() {
   const boardId = useParams().boardId!;
@@ -17,6 +19,9 @@ export function BoardPage() {
   const [showMembers, setShowMembers] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const closeCard = useCallback(() => setOpenCardId(null), []);
+  const online = useBoardRealtime(boardId);
+  const { data: me } = useMe();
+  const othersOnline = online.filter((u) => u.id !== me?.id);
 
   if (board.isError || lists.isError) {
     const err = board.error ?? lists.error;
@@ -66,14 +71,19 @@ export function BoardPage() {
           </h1>
         )}
         <span className="spacer" />
-        <button className="btn btn--ghost btn--sm" onClick={() => setShowMembers((s) => !s)}>
-          <span className="avatars">
-            {board.data.members.slice(0, 3).map((m) => (
-              <span key={m.id} className="avatar avatar--sm" title={m.name}>
-                {m.name.slice(0, 1).toUpperCase()}
+        {othersOnline.length > 0 && (
+          <div className="online" aria-label="Also viewing this board">
+            {othersOnline.map((u) => (
+              <span key={u.id} className="avatar avatar--online" title={`${u.name} is viewing this board`}>
+                {u.name.slice(0, 1).toUpperCase()}
               </span>
             ))}
-          </span>
+            <span className="muted small hide-sm">
+              {othersOnline.length === 1 ? `${othersOnline[0]!.name} is here` : `${othersOnline.length} others here`}
+            </span>
+          </div>
+        )}
+        <button className="btn btn--ghost btn--sm" onClick={() => setShowMembers((s) => !s)}>
           Members ({board.data.members.length})
         </button>
       </div>
@@ -89,7 +99,13 @@ export function BoardPage() {
 
       <div className="board-page__body">
         <BoardView lists={lists.data} actions={actions} onOpenCard={(card) => setOpenCardId(card.id)} />
-        {showMembers && <MembersPanel board={board.data} onClose={() => setShowMembers(false)} />}
+        {showMembers && (
+          <MembersPanel
+            board={board.data}
+            onlineIds={new Set(online.map((u) => u.id))}
+            onClose={() => setShowMembers(false)}
+          />
+        )}
       </div>
 
       {openCard && openList && (

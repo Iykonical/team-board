@@ -525,3 +525,26 @@ a.board-tile:hover {
     z-index: 5;
   }
 }
+
+/* Realtime */
+.status-pill {
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: #fff4d6;
+  color: #8a5a00;
+}
+.online {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.avatar--online {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px #2fb36d;
+}
+.banner--info {
+  margin: 0 0 1rem;
+  background: color-mix(in srgb, var(--accent) 10%, white);
+  color: var(--accent);
+}

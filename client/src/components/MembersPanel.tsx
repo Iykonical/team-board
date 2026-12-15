@@ -5,7 +5,9 @@ import { useMe } from "../auth.tsx";
 import { useMemberActions } from "../board-hooks.ts";
 import type { BoardDetail } from "../types.ts";
 
-export function MembersPanel({ board, onClose }: { board: BoardDetail; onClose: () => void }) {
+type Props = { board: BoardDetail; onlineIds: Set<string>; onClose: () => void };
+
+export function MembersPanel({ board, onlineIds, onClose }: Props) {
   const { data: me } = useMe();
   const actions = useMemberActions(board.id);
   const navigate = useNavigate();
@@ -31,7 +33,12 @@ export function MembersPanel({ board, onClose }: { board: BoardDetail; onClose: 
       <ul className="members">
         {board.members.map((m) => (
           <li key={m.id}>
-            <span className="avatar">{m.name.slice(0, 1).toUpperCase()}</span>
+            <span
+              className={`avatar${onlineIds.has(m.id) ? " avatar--online" : ""}`}
+              title={onlineIds.has(m.id) ? "Viewing this board now" : undefined}
+            >
+              {m.name.slice(0, 1).toUpperCase()}
+            </span>
             <span className="members__who">
               <strong>
                 {m.name}

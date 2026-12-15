@@ -2,14 +2,14 @@
 
 A real-time collaborative task board: teams share boards of lists and cards, and every change shows up instantly for everyone on the board.
 
-**Status:** Milestone 2 of 4 complete (backend plus a working React board with drag and drop).
+**Status:** Milestone 3 of 4 complete (real-time collaboration works; deployment is next).
 
 | Milestone | Scope | Status |
 |---|---|---|
 | 1. Backend core | Signup/login, boards, members and roles, tests | Done |
 | 2. The board | Lists and cards, drag and drop, React frontend | Done |
-| 3. Real-time | Socket.io rooms per board, live updates, presence | Next |
-| 4. Ship it | Deploy, CI, rate limiting, screenshots and demo | Planned |
+| 3. Real-time | Socket.io rooms per board, live updates, presence | Done |
+| 4. Ship it | Deploy, CI, rate limiting, screenshots and demo | Next |
 
 ## Features
 
@@ -18,11 +18,13 @@ A real-time collaborative task board: teams share boards of lists and cards, and
 - Lists and cards; drag cards within and between lists; drag lists to reorder
 - Card details with a description; rename lists and boards inline
 - Optimistic UI: every change shows instantly and is corrected from the server if a request fails
+- Live collaboration: changes by teammates appear without reloading; see who else is viewing the board
+- Removed members and viewers of a deleted board are sent back to their board list with a notice
 
 ## Tech stack
 
 - **Frontend:** React 19, TypeScript, Vite, React Router, TanStack Query, dnd-kit
-- **API:** Node.js, Express 5, TypeScript, Zod validation
+- **API:** Node.js, Express 5, TypeScript, Zod validation, Socket.io
 - **Database:** PostgreSQL with Prisma ORM 7
 - **Auth:** bcrypt password hashing, JWT in an httpOnly cookie
 - **Tests:** Vitest + Supertest against a real test database
@@ -89,7 +91,31 @@ All responses are JSON. Errors look like `{ "error": "message" }`.
 | POST | `/api/cards/:id/move` | member | Move to `{ listId, index }` |
 | DELETE | `/api/cards/:id` | member | Delete a card |
 
+## Real-time events
+
+Sockets connect to the same server and authenticate with the same session cookie.
+
+| Direction | Event | Meaning |
+|---|---|---|
+| client → server | `board:join` (boardId, ack) | Start receiving a board's events (members only) |
+| client → server | `board:leave` (boardId) | Stop receiving them |
+| server → client | `board:event` `{ boardId, type }` | `lists` changed, `board` (name/members) changed, board `deleted`, or you were `removed` |
+| server → client | `presence` `{ boardId, users }` | Who is viewing the board now |
+| server → client | `boards:changed` | Your list of boards changed |
+
 ## Design decisions
+
+**Real-time: "something changed" messages, then re-fetch.** After a write, the server sends the board's room a small message (`{ type: "lists" }`), and each client re-fetches that part through the normal API. Sending full data with each change would save a request but means two code paths that can drift apart. One source of truth was worth the extra request at this scale.
+
+**No echo to the tab that made the change.** Requests carry the tab's socket id in an `X-Socket-Id` header, and the server broadcasts to everyone except that socket. Other tabs of the same user still update.
+
+**Sockets use the cookie session, plus an origin check.** The handshake reads the same httpOnly cookie as the API, and connections whose `Origin` isn't the app are refused. This blocks cross-site WebSocket hijacking, where another site opens a socket that rides on the user's cookie. A test confirms a foreign origin is rejected.
+
+**Catching up after a disconnect.** Messages sent while a client is offline are lost, so on reconnect the client re-joins the room and re-fetches the board. While the connection is down, the header shows "Reconnecting…".
+
+**Live updates don't fight local edits.** If a teammate's change arrives while one of your own requests is still in flight, the client skips that re-fetch, because your request re-fetches when it finishes anyway. Re-fetching mid-request could briefly undo your optimistic update. During a drag, the board is drawn from local drag state, so incoming updates never move cards under your cursor.
+
+**Single server instance.** Rooms and presence live in that server's memory. Running several API instances would need the Socket.io Redis adapter, which isn't needed for this project's scale.
 
 **Ordering with fractional indexes.** Each list and card stores a `position` string such as `a0`, `a0V` or `a1`, and sorting by it gives the display order. Moving a card computes a key between its new neighbours (with [`fractional-indexing`](https://github.com/rocicorp/fractional-indexing)), so a move updates one row instead of renumbering the whole list.
 
@@ -119,9 +145,11 @@ server/
   src/routes/              auth, boards, lists, cards
   src/lib/access.ts        membership checks shared by every route
   src/lib/ordering.ts      fractional-index positions
+  src/realtime.ts          Socket.io: auth, rooms, presence, broadcasts
   tests/                   API tests
 client/
   src/board-hooks.ts       data fetching and optimistic updates
+  src/realtime.tsx         socket connection, live updates, presence
   src/components/BoardView.tsx   drag-and-drop logic
   src/components/ListColumn.tsx  a list and its cards
   src/pages/               login/signup, boards, board

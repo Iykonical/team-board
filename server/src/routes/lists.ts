@@ -3,8 +3,10 @@ import { z } from "zod";
 import { prisma } from "../db.ts";
 import { requireListAccess, requireMembership } from "../lib/access.ts";
 import { byPosition, positionForIndex } from "../lib/ordering.ts";
+import { originSocket } from "../lib/request.ts";
 import { parse } from "../lib/validate.ts";
 import { currentUser, requireAuth } from "../middleware/require-auth.ts";
+import { notifyBoard } from "../realtime.ts";
 
 export const listsRouter = Router();
 
@@ -46,6 +48,7 @@ listsRouter.post("/boards/:boardId/lists", requireAuth, async (req, res) => {
     });
   });
 
+  notifyBoard(boardId, "lists", originSocket(req));
   res.status(201).json({ list: { ...list, cards: [] } });
 });
 
@@ -69,6 +72,7 @@ listsRouter.patch("/lists/:listId", requireAuth, async (req, res) => {
     return tx.list.update({ where: { id: list.id }, data: { title: input.title, position } });
   });
 
+  notifyBoard(list.boardId, "lists", originSocket(req));
   res.json({ list: updated });
 });
 
@@ -77,6 +81,7 @@ listsRouter.delete("/lists/:listId", requireAuth, async (req, res) => {
   const user = currentUser(req);
   const list = await requireListAccess(req.params.listId, user.id);
   await prisma.list.delete({ where: { id: list.id } });
+  notifyBoard(list.boardId, "lists", originSocket(req));
   res.status(204).end();
 });
 
@@ -99,5 +104,6 @@ listsRouter.post("/lists/:listId/cards", requireAuth, async (req, res) => {
     });
   });
 
+  notifyBoard(list.boardId, "lists", originSocket(req));
   res.status(201).json({ card });
 });

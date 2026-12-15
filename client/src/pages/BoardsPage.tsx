@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { api, errorMessage } from "../api.ts";
 import { InlineForm } from "../components/InlineForm.tsx";
 import type { BoardSummary } from "../types.ts";
@@ -7,6 +7,8 @@ import type { BoardSummary } from "../types.ts";
 export function BoardsPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
+  // Set when we were sent here because a board was deleted or we were removed from it.
+  const notice = (useLocation().state as { notice?: string } | null)?.notice;
   const boards = useQuery({
     queryKey: ["boards"],
     queryFn: async () => (await api<{ boards: BoardSummary[] }>("/boards")).boards,
@@ -22,6 +24,15 @@ export function BoardsPage() {
   return (
     <main className="container">
       <h1 className="page-title">Your boards</h1>
+
+      {notice && (
+        <div className="banner banner--info" role="status">
+          {notice}
+          <button className="icon-btn" onClick={() => navigate(".", { replace: true, state: null })} aria-label="Dismiss">
+            ✕
+          </button>
+        </div>
+      )}
 
       {boards.isPending && <p className="muted">Loading boards…</p>}
       {boards.isError && <p className="error">{errorMessage(boards.error)}</p>}

@@ -18,4 +18,9 @@ export type BoardDetail = { id: string; name: string; role: Role; members: Membe
 
 export type Card = { id: string; listId: string; title: string; description: string; position: string };
 
-export type List = { id: string; boardId: string; title: string; position: string; cards: Card[] };
+// Realtime messages from the server (see server/src/realtime.ts).
+export type BoardEvent = { boardId: string; type: "lists" | "board" | "deleted" | "removed" };
+export type OnlineUser = { id: string; name: string };
+export type Presence = { boardId: string; users: OnlineUser[] };
+
+export type List ={ id: string; boardId: string; title: string; position: string; cards: Card[] };

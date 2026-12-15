@@ -4,8 +4,10 @@ import { prisma } from "../db.ts";
 import { requireCardAccess } from "../lib/access.ts";
 import { HttpError } from "../lib/http-error.ts";
 import { byPosition, positionForIndex } from "../lib/ordering.ts";
+import { originSocket } from "../lib/request.ts";
 import { parse } from "../lib/validate.ts";
 import { currentUser, requireAuth } from "../middleware/require-auth.ts";
+import { notifyBoard } from "../realtime.ts";
 
 export const cardsRouter = Router();
 cardsRouter.use(requireAuth);
@@ -29,6 +31,7 @@ cardsRouter.patch("/:cardId", async (req, res) => {
   const input = parse(updateCardSchema, req.body);
 
   const updated = await prisma.card.update({ where: { id: card.id }, data: input });
+  notifyBoard(card.list.boardId, "lists", originSocket(req));
   res.json({ card: updated });
 });
 
@@ -59,6 +62,7 @@ cardsRouter.post("/:cardId/move", async (req, res) => {
     });
   });
 
+  notifyBoard(card.list.boardId, "lists", originSocket(req));
   res.json({ card: moved });
 });
 
@@ -67,5 +71,6 @@ cardsRouter.delete("/:cardId", async (req, res) => {
   const user = currentUser(req);
   const card = await requireCardAccess(req.params.cardId, user.id);
   await prisma.card.delete({ where: { id: card.id } });
+  notifyBoard(card.list.boardId, "lists", originSocket(req));
   res.status(204).end();
 });

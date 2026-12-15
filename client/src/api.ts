@@ -1,3 +1,5 @@
+import { getSocketId } from "./socket-id.ts";
+
 export class ApiError extends Error {
   status: number;
 
@@ -12,10 +14,15 @@ type Options = { method?: "GET" | "POST" | "PATCH" | "DELETE"; body?: unknown };
 // Calls the Express API. The session cookie is sent automatically.
 // Throws ApiError with the server's error message for any non-2xx response.
 export async function api<T>(path: string, { method = "GET", body }: Options = {}): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const socketId = getSocketId();
+  if (socketId) headers["X-Socket-Id"] = socketId;
+
   const res = await fetch(`/api${path}`, {
     method,
     credentials: "include",
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 

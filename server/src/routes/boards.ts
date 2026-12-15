@@ -3,8 +3,15 @@ import { z } from "zod";
 import { prisma } from "../db.ts";
 import { requireMembership, requireOwner } from "../lib/access.ts";
 import { HttpError } from "../lib/http-error.ts";
+import { originSocket } from "../lib/request.ts";
 import { parse } from "../lib/validate.ts";
 import { currentUser, requireAuth } from "../middleware/require-auth.ts";
+import { closeBoardRoom, notifyBoard, notifyBoardsChanged, removeFromBoardRoom } from "../realtime.ts";
+
+async function memberIds(boardId: string) {
+  const members = await prisma.boardMember.findMany({ where: { boardId }, select: { userId: true } });
+  return members.map((m) => m.userId);
+}
 
 export const boardsRouter = Router();
 boardsRouter.use(requireAuth);
@@ -88,6 +95,8 @@ boardsRouter.patch("/:boardId", async (req, res) => {
   const { name } = parse(boardNameSchema, req.body);
 
   const board = await prisma.board.update({ where: { id: boardId }, data: { name } });
+  notifyBoard(boardId, "board", originSocket(req));
+  notifyBoardsChanged(await memberIds(boardId));
   res.json({ board: { id: board.id, name: board.name, updatedAt: board.updatedAt } });
 });
 
@@ -97,7 +106,10 @@ boardsRouter.delete("/:boardId", async (req, res) => {
   const { boardId } = req.params;
   await requireOwner(boardId, user.id);
 
+  const members = await memberIds(boardId);
   await prisma.board.delete({ where: { id: boardId } });
+  closeBoardRoom(boardId, originSocket(req));
+  notifyBoardsChanged(members);
   res.status(204).end();
 });
 
@@ -123,6 +135,8 @@ boardsRouter.post("/:boardId/members", async (req, res) => {
     data: { boardId, userId: invitee.id, role: "MEMBER" },
   });
 
+  notifyBoard(boardId, "board", originSocket(req));
+  notifyBoardsChanged(await memberIds(boardId)); // member counts changed; the invitee has a new board
   res.status(201).json({ member: { ...invitee, role: member.role, joinedAt: member.joinedAt } });
 });
 
@@ -144,5 +158,8 @@ boardsRouter.delete("/:boardId/members/:userId", async (req, res) => {
   const { count } = await prisma.boardMember.deleteMany({ where: { boardId, userId: targetId } });
   if (count === 0) throw new HttpError(404, "Member not found");
 
+  await removeFromBoardRoom(boardId, targetId, { tellUser: targetId !== user.id });
+  notifyBoard(boardId, "board", originSocket(req));
+  notifyBoardsChanged([targetId, ...(await memberIds(boardId))]);
   res.status(204).end();
 });
