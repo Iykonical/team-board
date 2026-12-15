@@ -6,7 +6,7 @@ export const app = createApp();
 
 // Empties every table. Called before each test so tests don't affect each other.
 export async function resetDb() {
-  await prisma.$executeRawUnsafe('TRUNCATE "BoardMember", "Board", "User" CASCADE');
+  await prisma.$executeRawUnsafe('TRUNCATE "Card", "List", "BoardMember", "Board", "User" CASCADE');
 }
 
 // Signs up a user and returns a supertest agent that keeps their auth cookie.

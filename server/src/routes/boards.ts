@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db.ts";
+import { requireMembership, requireOwner } from "../lib/access.ts";
 import { HttpError } from "../lib/http-error.ts";
 import { parse } from "../lib/validate.ts";
 import { currentUser, requireAuth } from "../middleware/require-auth.ts";
@@ -15,22 +16,6 @@ const boardNameSchema = z.object({
 const addMemberSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email("Invalid email")),
 });
-
-// Loads the caller's membership of a board. Non-members get 404, not 403,
-// so the API doesn't reveal which board ids exist.
-async function requireMembership(boardId: string, userId: string) {
-  const membership = await prisma.boardMember.findUnique({
-    where: { boardId_userId: { boardId, userId } },
-  });
-  if (!membership) throw new HttpError(404, "Board not found");
-  return membership;
-}
-
-async function requireOwner(boardId: string, userId: string) {
-  const membership = await requireMembership(boardId, userId);
-  if (membership.role !== "OWNER") throw new HttpError(403, "Only the board owner can do this");
-  return membership;
-}
 
 // GET /api/boards: boards the caller belongs to, most recently updated first.
 boardsRouter.get("/", async (req, res) => {

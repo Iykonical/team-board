@@ -7,6 +7,8 @@ import { HttpError } from "./lib/http-error.ts";
 import { errorHandler } from "./middleware/error-handler.ts";
 import { authRouter } from "./routes/auth.ts";
 import { boardsRouter } from "./routes/boards.ts";
+import { cardsRouter } from "./routes/cards.ts";
+import { listsRouter } from "./routes/lists.ts";
 
 // Builds the Express app without starting a server, so tests can use it directly.
 export function createApp() {
@@ -23,6 +25,8 @@ export function createApp() {
   });
   app.use("/api/auth", authRouter);
   app.use("/api/boards", boardsRouter);
+  app.use("/api", listsRouter);
+  app.use("/api/cards", cardsRouter);
 
   app.use(() => {
     throw new HttpError(404, "Not found");
