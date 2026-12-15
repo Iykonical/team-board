@@ -2,9 +2,9 @@
 
 A real-time collaborative task board: teams share boards of lists and cards, and every change shows up instantly for everyone on the board.
 
-**Status:** All 4 milestones complete in code. Deployment steps are in [DEPLOY.md](DEPLOY.md).
+**Status:** All 4 milestones complete and deployed. Deployment steps are in [DEPLOY.md](DEPLOY.md).
 
-**Live demo:** _add your Render URL here after deploying_
+**Live demo:** https://team-board-dw8y.onrender.com (free hosting: the first visit after 15 idle minutes takes about a minute to wake up)
 
 ![CI](https://github.com/Iykonical/team-board/actions/workflows/ci.yml/badge.svg)
 
